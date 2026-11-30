@@ -1,6 +1,6 @@
 # Qwen3.8-Flash-Next-oQ4-mtp — oMLX throughput benchmark
 
-3 recorded run(s) aggregated. Profile: `code_python`, gen: 256.
+3 recorded run(s) aggregated. oMLX v0.7.2. Profile: `code_python`, gen: 256.
 
 Raw results:
 - `Qwen3.8-Flash-Next-oQ4-mtp-20261022-071257-run1.json` (bench `bench-a51615d075e1`)
@@ -18,14 +18,11 @@ Raw results:
 
 ## Batching (pp1024) — mean ± stddev, n=3
 
-Note: `scheduler.max_concurrent_requests` is 4 — the 8× run sends 8 requests but the scheduler admits 4 and queues the rest, so "8×" is 8 requests through a 4-wide pipe (multiple waves), not true parallelism. "vs 1x" is aggregate speedup; per-request latency spans the waves.
-
 | Batch | pp | Aggregate decode tok/s | vs 1x |
 |---|---|---|---|
 | 1x (single) | 1024 | 99.7 ± 0.0 (CV 0.0%) | 1.00 |
 | 2x | 1024 | 101.5 ± 4.1 (CV 4.0%) [98.2–106.1] | 1.02 |
 | 4x | 1024 | 140.6 ± 15.6 (CV 11.1%) [122.9–152.6] | 1.41 |
-| 8x | 1024 | 313.4 ± 21.9 (CV 7.0%) [288.2–328.0] | 3.14 |
 
 ## Per-run tables (n=3)
 
@@ -56,11 +53,11 @@ Note: `scheduler.max_concurrent_requests` is 4 — the 8× run sends 8 requests 
 | 32768 | 256 | 1339.6 | 98.8 | 24460.7 |
 | 131072 | 256 | 1299.0 | 56.4 | 100898.9 |
 
-> oMLX throughput benchmark via the admin API, MTP enabled, server defaults, code_python prompts, 256 generated tokens, decode = single-request gen_tps, batch = aggregate tg_tps at pp1024. n=3 run(s), reported as mean ± stddev (CV%) [min–max].
+> oMLX throughput benchmark via the admin API, oMLX v0.7.2, MTP enabled, server defaults, code_python prompts, 256 generated tokens, decode = single-request gen_tps, batch = aggregate tg_tps at pp1024. n=3 run(s), reported as mean ± stddev (CV%) [min–max].
 
 ## Findings
 
 - Prefill is remarkably flat: ~1.35K tok/s from pp4096 through pp131072 (only ~4% degradation at 128K). Very stable — CV ≤ 1.1% everywhere.
 - Decode holds ~100 tok/s up to pp4096, then drops to ~89 tok/s at pp32768 and ~58 tok/s at pp131072 (long-context decode penalty).
-- Batch scaling is weak at low widths: 2× gives essentially nothing (1.02×) and 4× only 1.41× — with the 4-request scheduler cap, 4× is true parallelism yet still far from linear. 8× (two 4-wide waves) reaches 3.14×, suggesting MTP decode benefits much more from wide batches than narrow ones.
+- Batch scaling is weak at low widths: 2× gives essentially nothing (1.02×) and 4× only 1.41× — with the 4-request scheduler cap, 4× is true parallelism yet still far from linear.
 - Decode CV is notably high (8–11% at short/medium pp) vs near-zero prefill variance; use the max-end numbers (≈110 tok/s) with caution and the means for comparisons.

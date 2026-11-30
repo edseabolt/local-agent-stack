@@ -1,5 +1,5 @@
 ---
-description: Run oMLX throughput benchmarks (single-request prefill/decode at chosen context lengths plus 2x/4x/8x concurrent batches) via the admin API and print README-ready tables. Use when the user asks to benchmark models, measure tok/s, or refresh the README performance table.
+description: Run oMLX throughput benchmarks (single-request prefill/decode at chosen context lengths plus 2x/4x concurrent batches) via the admin API and print README-ready tables. Use when the user asks to benchmark models, measure tok/s, or refresh the README performance table.
 ---
 
 # Skill: omlx-benchmark
@@ -44,7 +44,8 @@ results into a README-ready table. Follow each step in order.
   `[1024, 4096, 8192, 16384, 32768, 65536, 131072, 200000]` (validated server-side).
   Each yields `pp` (prompt length), `tg` (generation length), `processing_tps`
   (prefill tok/s), `gen_tps` (decode tok/s), `ttft_ms`, `peak_memory_bytes`.
-- **Batch tests**: `batch_sizes` from `[2, 4, 8]`. Batch tests ALWAYS run at
+- **Batch tests**: `batch_sizes` from `[2, 4]` — capped at the scheduler's
+  `max_concurrent_requests` (4), the widest true-parallel width. Batch tests ALWAYS run at
   **pp1024** with unique UUID-prefixed prompts (no cache hits) — you cannot batch
   at other prompt lengths with this endpoint. Each yields aggregate `pp_tps`
   (total prefill tok/s) and `tg_tps` (total decode tok/s across the batch).
@@ -67,7 +68,7 @@ Default set per model (matches the README methodology — ask to override):
 
 - Single: `pp = [1024, 4096, 32768, 131072]` — short turn, typical agent prompt,
   half the 64K default context, long-context reviewer workload.
-- Batch: `[2, 4, 8]` at pp1024 (fixed by the tool).
+- Batch: `[2, 4]` at pp1024 (fixed by the tool).
 - `generation_length: 256`, `context_profile: code_python`.
 
 Skip pp lengths above the model's configured `max_context_window`
@@ -89,7 +90,7 @@ run (do not disable; see Prerequisites):
 python3 <skill_dir>/scripts/run_bench.py \
   --model "<model_id>" \
   --pp 1024 4096 32768 131072 \
-  --batch 2 4 8 \
+  --batch 2 4 \
   --gen 256 \
   --runs 3
 ```
@@ -117,11 +118,12 @@ slower cold (293.9 vs ~517 tok/s) without warm-up. `--warmup 0` disables it;
 load; a failed warm-up aborts before recording (never record cold numbers
 silently).
 
-The script reads connection settings from `~/.omlx/settings.json`, runs the
+The script reads connection settings from `~/.omlx/settings.json`, records the
+server's oMLX version (from `GET /api/status`) into every raw JSON, runs the
 warm-up benches (if enabled), starts each recorded bench, polls results, and
 prints per-run summary tables plus the raw JSON paths, then the aggregate stats
 table when `--runs > 1`.
-Timeouts: a full 4-pp + 3-batch run can take several minutes (pp131072 prefill
+Timeouts: a full 4-pp + 2-batch run can take several minutes (pp131072 prefill
 dominates); let it run, do not poll with separate curl calls.
 
 **Monitoring (required):** run `run_bench.py` in the **foreground** with an
@@ -150,9 +152,13 @@ python3 <skill_dir>/scripts/summarize.py <label>-run1.json <label>-run2.json <la
 
 `summarize.py` reads `scheduler.max_concurrent_requests` from
 `~/.omlx/settings.json` and adds the batching note automatically when a batch
-size exceeds it. It does not judge outliers or add commentary — after running
-it, the agent should read the per-run tables and append any findings (e.g. a
-first-run cold-cache outlier) as a short note under the affected section.
+size exceeds it. It also reads the `omlx_version` field `run_bench.py` stamps
+into every raw JSON (fetched from `GET /api/status` before the first bench) and
+states it in the report header and methodology line — raw JSON that predates
+version stamping reports "oMLX version not recorded". It does not judge
+outliers or add commentary — after running it, the agent should read the
+per-run tables and append any findings (e.g. a first-run cold-cache outlier)
+as a short note under the affected section.
 
 The summarizer's aggregate columns (single-request `pp` is the server's
 measured prompt-token count, `requested_pp` is what was asked):
@@ -171,10 +177,10 @@ The `1x (single)` baseline row is derived from the pp1024 single result — it i
 kept in the table so the speedup column has its reference. The methodology line
 is emitted verbatim by the summarizer, adapted to what was actually run:
 
-> oMLX throughput benchmark via the admin API, MTP enabled, server defaults,
-> code_python prompts, 256 generated tokens, decode = single-request gen_tps,
-> batch = aggregate tg_tps at pp1024. n=3 run(s), reported as
-> mean ± stddev (CV%) [min–max].
+> oMLX throughput benchmark via the admin API, oMLX v0.8.4, MTP enabled,
+> server defaults, code_python prompts, 256 generated tokens, decode =
+> single-request gen_tps, batch = aggregate tg_tps at pp1024. n=3 run(s),
+> reported as mean ± stddev (CV%) [min–max].
 
 ## Hard Rules
 

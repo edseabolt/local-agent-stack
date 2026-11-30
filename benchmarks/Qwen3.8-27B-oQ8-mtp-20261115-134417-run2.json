@@ -242,44 +242,6 @@
           "max": 0
         }
       }
-    },
-    {
-      "test_type": "batch",
-      "pp": 1024,
-      "tg": 256,
-      "pp_tps": 256.4,
-      "tg_tps": 254.6,
-      "avg_ttft_ms": 18315.1,
-      "e2e_latency_s": 39.992,
-      "peak_memory_bytes": 40186810646,
-      "total_gen_tokens": 2048,
-      "batch_size": 8,
-      "system_metrics": {
-        "sample_count": 156,
-        "interval_s": 0.25,
-        "cpu": {
-          "total_avg": 9.6,
-          "total_max": 15.2,
-          "p_avg": 1.8,
-          "e_avg": 33.4
-        },
-        "memory": {
-          "phys_footprint_peak": 39.02,
-          "mlx_active_peak": 37.21,
-          "mlx_cache_peak": 2.93,
-          "system_used_peak": 85.49,
-          "system_wired_peak": 48.23,
-          "total_ram": 512
-        },
-        "gpu": {
-          "util_avg": 98.1,
-          "util_max": 100.0
-        },
-        "thermal": {
-          "start": 0,
-          "max": 0
-        }
-      }
     }
   ],
   "error": null,
@@ -320,5 +282,6 @@
       }
     ],
     "skipped_count": 0
-  }
+  },
+  "omlx_version": "0.7.3"
 }

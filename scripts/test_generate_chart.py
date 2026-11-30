@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unit tests for scripts/generate_chart.py (parser, median, renderer)."""
+"""Unit tests for scripts/generate_chart.py (parser, median, discovery, renderer)."""
 
 from __future__ import annotations
 
@@ -18,6 +18,8 @@ _SPEC.loader.exec_module(gc)  # type: ignore[union-attr]
 
 FIXTURE_MD = """# Fixture model — oMLX throughput benchmark
 
+3 recorded run(s) aggregated. oMLX v0.7.3. Profile: `code_python`, gen: 256.
+
 ## Single request — mean ± stddev (CV%) [min–max], n=3
 
 | pp | tg | Prefill tok/s | Decode tok/s | TTFT ms |
@@ -34,7 +36,6 @@ FIXTURE_MD = """# Fixture model — oMLX throughput benchmark
 | 1x (single) | 1024 | 41.4 ± 0.0 (CV 0.0%) | 1.00 |
 | 2x | 1024 | 42.4 ± 1.5 (CV 3.6%) [40.7–43.7] | 1.02 |
 | 4x | 1024 | 80.0 ± 2.0 (CV 2.5%) [78.0–82.0] | 1.93 |
-| 8x | 1024 | 150.0 ± 3.0 (CV 2.0%) [147.0–153.0] | 3.62 |
 
 ## Per-run tables (n=3)
 
@@ -121,85 +122,169 @@ class ParseReportTests(unittest.TestCase):
             gc.parse_report(bad)
 
 
+class FindLatestReportTests(unittest.TestCase):
+    """Tests for latest-report discovery in a temporary benchmarks dir."""
+
+    def setUp(self) -> None:
+        """Point BENCH_DIR at a temp dir with two dated fixture reports."""
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.bench_dir = Path(self.tmp.name)
+        for name in (
+            "GLM-5.3-Flash-oQ4-mtp-20261021-214649.md",
+            "GLM-5.3-Flash-oQ6-mtp-20261115-125007.md",
+            "GLM-5.3-Flash-oQ6-mtp-20261115-125007-run1.json.md",
+        ):
+            (self.bench_dir / name).write_text(FIXTURE_MD, encoding="utf-8")
+        self._orig_bench_dir = gc.BENCH_DIR
+        gc.BENCH_DIR = self.bench_dir
+        self.addCleanup(setattr, gc, "BENCH_DIR", self._orig_bench_dir)
+
+    def test_newest_date_wins(self) -> None:
+        """The report with the latest run date in its name is picked."""
+        chosen = gc.find_latest_report("GLM-5.3-Flash")
+        self.assertEqual(chosen.name, "GLM-5.3-Flash-oQ6-mtp-20261115-125007.md")
+
+    def test_per_run_files_are_excluded(self) -> None:
+        """Raw per-run files never win discovery even with a newer date."""
+        newer_run = self.bench_dir / "GLM-5.3-Flash-oQ6-mtp-20261201-000000-run1.json.md"
+        newer_run.write_text(FIXTURE_MD, encoding="utf-8")
+        chosen = gc.find_latest_report("GLM-5.3-Flash")
+        self.assertFalse("-run" in chosen.stem)
+
+    def test_missing_model_raises(self) -> None:
+        """A model with no reports raises FileNotFoundError."""
+        with self.assertRaises(FileNotFoundError):
+            gc.find_latest_report("No-Such-Model")
+
+
+class ReportLabelTests(unittest.TestCase):
+    """Tests for the axis label built from a report's version and date."""
+
+    def setUp(self) -> None:
+        """Write the fixture report under a dated name in a temp dir."""
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.path = Path(self.tmp.name) / "MiniMax-M3.1-Flash-oQ6-20261129-202443.md"
+        self.path.write_text(FIXTURE_MD, encoding="utf-8")
+
+    def test_label_has_quant_version_and_date(self) -> None:
+        """The label combines name, quant, oMLX version, and ISO date."""
+        label = gc._report_label("MiniMax-M3.1-Flash", self.path)
+        self.assertEqual(
+            label, "MiniMax-M3.1-Flash oQ6 (oMLX v0.7.3, 2026-11-29)"
+        )
+
+    def test_label_without_quant_omits_it(self) -> None:
+        """A filename without an oQ segment yields a quant-less label."""
+        path = self.path.with_name("No-Quant-20261129-202443.md")
+        path.write_text(FIXTURE_MD, encoding="utf-8")
+        label = gc._report_label("No-Quant", path)
+        self.assertEqual(label, "No-Quant (oMLX v0.7.3, 2026-11-29)")
+
+    def test_label_without_version_omits_part(self) -> None:
+        """A report without a version line yields a date-only label."""
+        path = self.path.with_name("No-Version-20261129-202443.md")
+        path.write_text("# no version here\n", encoding="utf-8")
+        label = gc._report_label("No-Version", path)
+        self.assertEqual(label, "No-Version (2026-11-29)")
+
+
 class PrintTableTests(unittest.TestCase):
     """Tests for the --table output (print_table) against the fixture."""
 
     def setUp(self) -> None:
-        """Point BENCH_DIR at a temp dir holding one fixture report."""
+        """Build one snapshot from the fixture report."""
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.bench_dir = Path(self.tmp.name)
-        label = next(iter(gc.DATE_DIRS))
-        name = f"GLM-5.3-Flash-x{gc.DATE_DIRS[label]}.md"
-        (self.bench_dir / name).write_text(FIXTURE_MD, encoding="utf-8")
-        self.parsed = gc.parse_report(self.bench_dir / name)
-        self.data = {(label, "GLM-5.3-Flash"): self.parsed}
-        self._orig_bench_dir = gc.BENCH_DIR
-        gc.BENCH_DIR = self.bench_dir
-        self.addCleanup(setattr, gc, "BENCH_DIR", self._orig_bench_dir)
+        path = Path(self.tmp.name) / "GLM-5.3-Flash-oQ6-mtp-20261115-125007.md"
+        path.write_text(FIXTURE_MD, encoding="utf-8")
+        self.snapshot = gc.ModelReport(
+            prefix="GLM-5.3-Flash",
+            label="GLM-5.3-Flash oQ6 (oMLX v0.7.3, 2026-11-15)",
+            path=path,
+            data=gc.parse_report(path),
+        )
 
     def test_table_prints_median_and_cell_format(self) -> None:
         """Cells use 'mean ± sd / median / min–max' and the median appears."""
         buffer = io.StringIO()
         with contextlib.redirect_stdout(buffer):
-            gc.print_table(self.data)
+            gc.print_table({"GLM-5.3-Flash": self.snapshot})
         output = buffer.getvalue()
         self.assertIn("487.0", output)  # median prefill at pp1024
         self.assertIn("486.0 ± 1.9 / 487.0 / 483.8–487.2", output)
-        self.assertIn("## GLM-5.3-Flash —", output)
+        self.assertIn("## GLM-5.3-Flash oQ6 (oMLX v0.7.3, 2026-11-15)", output)
 
     def test_table_prints_batch_rows(self) -> None:
         """Batching rows appear with the same slash-separated format."""
         buffer = io.StringIO()
         with contextlib.redirect_stdout(buffer):
-            gc.print_table(self.data)
-        self.assertIn("batch8x: 150.0 ± 3.0 / 147.0–153.0", buffer.getvalue())
+            gc.print_table({"GLM-5.3-Flash": self.snapshot})
+        self.assertIn("batch4x: 80.0 ± 2.0 / 78.0–82.0", buffer.getvalue())
 
 
 class RenderTests(unittest.TestCase):
     """Tests for the SVG renderer's structure and self-containment."""
 
     def setUp(self) -> None:
-        """Build parsed data from the fixture for rendering."""
+        """Build one snapshot from the fixture for rendering."""
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         path = Path(self.tmp.name) / "fixture.md"
         path.write_text(FIXTURE_MD, encoding="utf-8")
-        parsed = gc.parse_report(path)
-        self.data = {
-            (label, prefix): dict(parsed)
-            for label in gc.DATE_DIRS
-            for _, prefix in gc.MODELS
+        self.snapshots = {
+            prefix: gc.ModelReport(
+                prefix=prefix,
+                label=f"{name} oQ6 (oMLX v0.7.3, 2026-11-15)",
+                path=path,
+                data=gc.parse_report(path),
+            )
+            for name, prefix in gc.MODELS
         }
 
     def test_output_starts_with_svg(self) -> None:
         """The document starts with an <svg element."""
-        self.assertTrue(gc.render_svg(self.data).startswith("<svg"))
+        self.assertTrue(gc.render_svg(self.snapshots).startswith("<svg"))
 
     def test_no_external_references(self) -> None:
         """No http/https references appear in the SVG."""
-        svg = gc.render_svg(self.data)
+        svg = gc.render_svg(self.snapshots)
         self.assertNotIn("http", svg.replace('xmlns="http://www.w3.org/2000/svg"', ""))
 
-    def test_legend_labels_present(self) -> None:
-        """Both legend labels appear in the output."""
-        svg = gc.render_svg(self.data)
-        self.assertIn("Decode tok/s at pp1024", svg)
-        self.assertIn("Prefill tok/s at pp1024", svg)
+    def test_panel_titles_present(self) -> None:
+        """Both panel titles and the context legend appear in the output."""
+        svg = gc.render_svg(self.snapshots)
+        self.assertIn("Decode tok/s", svg)
+        self.assertIn("Prefill tok/s", svg)
+        self.assertIn("pp1024", svg)
+        self.assertIn("pp131072", svg)
+
+    def test_both_context_bars_drawn(self) -> None:
+        """Each model gets one bar per context level per panel."""
+        svg = gc.render_svg(self.snapshots)
+        bars = [line for line in svg.splitlines() if "<rect" in line
+                and 'width="880"' not in line and 'width="14"' not in line]
+        # 5 models x 2 contexts x 2 panels
+        self.assertEqual(len(bars), 20)
+        colors = {'fill="#8a8f98"', 'fill="#2563eb"'}
+        self.assertTrue(all(any(c in line for c in colors) for line in bars))
+
+    def test_model_labels_present(self) -> None:
+        """Every model's axis label appears in the output."""
+        svg = gc.render_svg(self.snapshots)
+        for name, _ in gc.MODELS:
+            self.assertIn(name, svg)
 
     def test_bar_widths_scale_with_value(self) -> None:
         """A larger value produces a wider bar."""
-        second = list(gc.DATE_DIRS)[1]
-        self.data[(second, "GLM-5.3-Flash")]["1024:decode"] = 200.0
-        self.data[(second, "Ornith-1.5-35B-A3B")]["1024:decode"] = 200.0
-        self.data[(second, "Qwen3.8-27B")]["1024:decode"] = 200.0
-        self.data[(second, "Qwen3.8-Flash-Next")]["1024:decode"] = 200.0
-        svg = gc.render_svg(self.data)
+        self.snapshots["GLM-5.3-Flash"].data["1024:decode"] = 200.0
+        self.snapshots["GLM-5.3-Flash"].data["131072:decode"] = 200.0
+        svg = gc.render_svg(self.snapshots)
         widths = [
             float(line.split('width="')[1].split('"')[0])
             for line in svg.splitlines()
-            if "<rect" in line and 'fill="#' in line and 'width="880"' not in line
-            and 'width="14"' not in line
+            if "<rect" in line and 'width="880"' not in line
         ]
         self.assertGreater(max(widths), min(widths))
 

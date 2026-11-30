@@ -21,8 +21,10 @@
     "distributed_inference_enabled": false,
     "max_audio_upload_size": "100MB",
     "max_image_upload_size": "50MB",
+    "max_request_body_size": "512MB",
     "max_image_side_length": 2048,
     "gpu_keep_warm_interval": 0.5,
+    "gpu_keep_warm_idle_window": 300.0,
     "max_request_body_size": "512MB"
   },
   "model": {
@@ -47,6 +49,7 @@
     "embedding_batch_size": 32,
     "chunked_prefill": true,
     "prefill_priority": "context",
+    "concurrent_priority": "balanced",
     "decode_fairness": true
   },
   "cache": {
@@ -113,6 +116,7 @@
     "openclaw_model": null,
     "hermes_model": null,
     "pi_model": null,
+    "vibe_model": null,
     "copilot_model": null,
     "dsh_model": null,
     "openclaw_tools_profile": "coding",
@@ -121,6 +125,7 @@
     "markitdown_max_file_size_mb": 25,
     "markitdown_max_files_per_request": 5,
     "markitdown_pdf_processing_engine": "markitdown",
+    "macos_say_enabled": false,
     "web_search_provider": "ddgs",
     "web_search_brave_api_key": "",
     "web_search_searxng_url": "",
@@ -132,13 +137,16 @@
     "vibe_model": null,
     "splash_path": null,
     "splash_kv_format": "int8",
+    "splash_activations": "bf16",
     "splash_max_memory_gb": null,
     "splash_ssd_cache_gb": null,
-    "splash_ane_prefill": true
+    "splash_ane_prefill": true,
+    "splash_max_concurrent_requests": null
   },
   "ui": {
     "language": "en",
-    "dashboard_layout": null
+    "dashboard_layout": null,
+    "custom_theme": null
   },
   "usage": {
     "usage_history": true

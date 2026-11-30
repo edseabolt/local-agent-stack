@@ -1,6 +1,6 @@
 # GLM-5.3-Flash-oQ4-mtp — oMLX throughput benchmark
 
-3 recorded run(s) aggregated. Profile: `code_python`, gen: 256.
+3 recorded run(s) aggregated. oMLX v0.7.2. Profile: `code_python`, gen: 256.
 
 Raw results:
 - `GLM-5.3-Flash-oQ4-mtp-20261021-214649-run1.json` (bench `bench-49990c3aac7a`)
@@ -18,14 +18,11 @@ Raw results:
 
 ## Batching (pp1024) — mean ± stddev, n=3
 
-Note: `scheduler.max_concurrent_requests` is 4 — the 8× run sends 8 requests but the scheduler admits 4 and queues the rest, so "8×" is 8 requests through a 4-wide pipe (multiple waves), not true parallelism. "vs 1x" is aggregate speedup; per-request latency spans the waves.
-
 | Batch | pp | Aggregate decode tok/s | vs 1x |
 |---|---|---|---|
 | 1x (single) | 1024 | 51.6 ± 0.0 (CV 0.0%) | 1.00 |
 | 2x | 1024 | 48.7 ± 0.8 (CV 1.7%) [48.2–49.7] | 0.95 |
 | 4x | 1024 | 63.3 ± 0.7 (CV 1.0%) [62.6–63.9] | 1.23 |
-| 8x | 1024 | 138.7 ± 1.5 (CV 1.0%) [137.2–140.1] | 2.69 |
 
 ## Per-run tables (n=3)
 
@@ -56,7 +53,7 @@ Note: `scheduler.max_concurrent_requests` is 4 — the 8× run sends 8 requests 
 | 32768 | 256 | 514.4 | 51.7 | 63698.4 |
 | 131072 | 256 | 497.3 | 86.8 | 263585.0 |
 
-> oMLX throughput benchmark via the admin API, MTP enabled, server defaults, code_python prompts, 256 generated tokens, decode = single-request gen_tps, batch = aggregate tg_tps at pp1024. n=3 run(s), reported as mean ± stddev (CV%) [min–max].
+> oMLX throughput benchmark via the admin API, oMLX v0.7.2, MTP enabled, server defaults, code_python prompts, 256 generated tokens, decode = single-request gen_tps, batch = aggregate tg_tps at pp1024. n=3 run(s), reported as mean ± stddev (CV%) [min–max].
 
 ## Findings
 

@@ -242,44 +242,6 @@
           "max": 0
         }
       }
-    },
-    {
-      "test_type": "batch",
-      "pp": 1024,
-      "tg": 256,
-      "pp_tps": 663.6,
-      "tg_tps": 350.4,
-      "avg_ttft_ms": 7692.8,
-      "e2e_latency_s": 18.19,
-      "peak_memory_bytes": 109707270837,
-      "total_gen_tokens": 2048,
-      "batch_size": 8,
-      "system_metrics": {
-        "sample_count": 71,
-        "interval_s": 0.25,
-        "cpu": {
-          "total_avg": 10.7,
-          "total_max": 14.7,
-          "p_avg": 3.2,
-          "e_avg": 33.3
-        },
-        "memory": {
-          "phys_footprint_peak": 104.16,
-          "mlx_active_peak": 101.94,
-          "mlx_cache_peak": 1.9,
-          "system_used_peak": 150.32,
-          "system_wired_peak": 112.92,
-          "total_ram": 512
-        },
-        "gpu": {
-          "util_avg": 96.1,
-          "util_max": 100.0
-        },
-        "thermal": {
-          "start": 0,
-          "max": 0
-        }
-      }
     }
   ],
   "error": null,
@@ -298,5 +260,6 @@
         "label": "Lightning MTP"
       }
     ]
-  }
+  },
+  "omlx_version": "0.7.3"
 }

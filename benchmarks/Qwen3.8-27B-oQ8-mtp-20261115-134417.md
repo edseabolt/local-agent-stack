@@ -1,6 +1,6 @@
 # Qwen3.8-27B-oQ8-mtp — oMLX throughput benchmark
 
-3 recorded run(s) aggregated. Profile: `code_python`, gen: 256.
+3 recorded run(s) aggregated. oMLX v0.7.3. Profile: `code_python`, gen: 256.
 
 Raw results:
 - `Qwen3.8-27B-oQ8-mtp-20261115-134417-run1.json` (bench `bench-e347f65eda13`)
@@ -18,14 +18,11 @@ Raw results:
 
 ## Batching (pp1024) — mean ± stddev, n=3
 
-Note: `scheduler.max_concurrent_requests` is 4 — the 8× run sends 8 requests but the scheduler admits 4 and queues the rest, so "8×" is 8 requests through a 4-wide pipe (multiple waves), not true parallelism. "vs 1x" is aggregate speedup; per-request latency spans the waves.
-
 | Batch | pp | Aggregate decode tok/s | vs 1x |
 |---|---|---|---|
 | 1x (single) | 1024 | 59.6 ± 0.0 (CV 0.0%) | 1.00 |
 | 2x | 1024 | 85.3 ± 0.7 (CV 0.8%) [84.7–86.0] | 1.43 |
 | 4x | 1024 | 112.9 ± 0.8 (CV 0.7%) [112.2–113.8] | 1.89 |
-| 8x | 1024 | 252.7 ± 6.1 (CV 2.4%) [245.9–257.7] | 4.24 |
 
 ## Per-run tables (n=3)
 
@@ -56,4 +53,4 @@ Note: `scheduler.max_concurrent_requests` is 4 — the 8× run sends 8 requests 
 | 32768 | 256 | 385.0 | 71.0 | 85118.3 |
 | 131072 | 256 | 270.4 | 41.9 | 484656.5 |
 
-> oMLX throughput benchmark via the admin API, MTP enabled, server defaults, code_python prompts, 256 generated tokens, decode = single-request gen_tps, batch = aggregate tg_tps at pp1024. n=3 run(s), reported as mean ± stddev (CV%) [min–max].
+> oMLX throughput benchmark via the admin API, oMLX v0.7.3, MTP enabled, server defaults, code_python prompts, 256 generated tokens, decode = single-request gen_tps, batch = aggregate tg_tps at pp1024. n=3 run(s), reported as mean ± stddev (CV%) [min–max].

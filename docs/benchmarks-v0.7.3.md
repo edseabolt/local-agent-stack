@@ -1,10 +1,12 @@
 # Benchmarks — oMLX v0.7.3 (2026-11-15)
 
 Benchmark runs on the M3 Ultra server, oMLX v0.7.3, on 2026-11-15. Each
-number is the aggregate of 3 runs per model. The companion chart is
-[benchmarks/benchmarks.svg](../benchmarks/benchmarks.svg). Historical
-results from oMLX v0.7.2 are in
-[benchmarks-historical.md](benchmarks-historical.md).
+number is the aggregate of 3 runs per model. Results from
+other server versions: [benchmarks-v0.7.2.md](benchmarks-v0.7.2.md)
+(oMLX v0.7.2) and [benchmarks-v0.8.4.md](benchmarks-v0.8.4.md)
+(oMLX v0.8.4). The chart at
+[../benchmarks/benchmarks.svg](../benchmarks/benchmarks.svg) shows each
+model's latest run at pp1024 and pp131072.
 
 Methodology line, verbatim from the reports:
 
@@ -26,14 +28,12 @@ Single request:
 
 Batching at pp1024 (aggregate decode tok/s):
 
-| 1x | 2x | 4x | 8x |
+| 1x | 2x | 4x |
 |---|---|---|---|
-| 41.4 ± 0.0 / 41.4–41.4 | 42.4 ± 1.5 / 40.7–43.7 | 56.7 ± 0.7 / 56.0–57.4 | 121.5 ± 1.7 / 120.2–123.5 |
+| 41.4 ± 0.0 / 41.4–41.4 | 42.4 ± 1.5 / 40.7–43.7 | 56.7 ± 0.7 / 56.0–57.4 |
 
-The scheduler admits 4 concurrent requests, so 2× and 4× are the widest
-true-parallel widths; 8× sends 8 requests through that 4-wide pipe
-(multiple waves), so its aggregate number reflects queueing, not 8-way
-parallelism.
+The scheduler admits 4 concurrent requests, so 4× is the widest
+true-parallel width.
 
 - GLM-5.3-Flash (oQ6) decode rises with context: 41.4 tok/s at pp1024 to
   70.6 tok/s at pp131072, the only model in this run that does so.
@@ -55,14 +55,12 @@ Single request:
 
 Batching at pp1024 (aggregate decode tok/s):
 
-| 1x | 2x | 4x | 8x |
+| 1x | 2x | 4x |
 |---|---|---|---|
-| 131.5 ± 0.0 / 131.5–131.5 | 208.3 ± 24.7 / 184.8–234.0 | 264.8 ± 18.8 / 243.3–278.0 | 558.7 ± 10.1 / 547.7–567.5 |
+| 131.5 ± 0.0 / 131.5–131.5 | 208.3 ± 24.7 / 184.8–234.0 | 264.8 ± 18.8 / 243.3–278.0 |
 
-The scheduler admits 4 concurrent requests, so 2× and 4× are the widest
-true-parallel widths; 8× sends 8 requests through that 4-wide pipe
-(multiple waves), so its aggregate number reflects queueing, not 8-way
-parallelism.
+The scheduler admits 4 concurrent requests, so 4× is the widest
+true-parallel width.
 
 - Ornith-1.5-35B-A3B (oQ8) is the fastest model at short context: prefill
   2331.1–3085.8 tok/s through pp4096 and decode 131.5–157.5 tok/s.
@@ -87,14 +85,12 @@ Single request:
 
 Batching at pp1024 (aggregate decode tok/s):
 
-| 1x | 2x | 4x | 8x |
+| 1x | 2x | 4x |
 |---|---|---|---|
-| 59.6 ± 0.0 / 59.6–59.6 | 85.3 ± 0.7 / 84.7–86.0 | 112.9 ± 0.8 / 112.2–113.8 | 252.7 ± 6.1 / 245.9–257.7 |
+| 59.6 ± 0.0 / 59.6–59.6 | 85.3 ± 0.7 / 84.7–86.0 | 112.9 ± 0.8 / 112.2–113.8 |
 
-The scheduler admits 4 concurrent requests, so 2× and 4× are the widest
-true-parallel widths; 8× sends 8 requests through that 4-wide pipe
-(multiple waves), so its aggregate number reflects queueing, not 8-way
-parallelism.
+The scheduler admits 4 concurrent requests, so 4× is the widest
+true-parallel width.
 
 - Qwen3.8-27B (oQ8) is the slowest model at long context: 270.5 tok/s
   prefill, 42.9 tok/s decode, and about 485 s TTFT at pp131072.
@@ -116,14 +112,12 @@ Single request:
 
 Batching at pp1024 (aggregate decode tok/s):
 
-| 1x | 2x | 4x | 8x |
+| 1x | 2x | 4x |
 |---|---|---|---|
-| 103.6 ± 0.0 / 103.6–103.6 | 100.4 ± 15.3 / 82.7–109.2 | 160.7 ± 7.4 / 153.8–168.5 | 347.2 ± 10.7 / 335.2–355.9 |
+| 103.6 ± 0.0 / 103.6–103.6 | 100.4 ± 15.3 / 82.7–109.2 | 160.7 ± 7.4 / 153.8–168.5 |
 
-The scheduler admits 4 concurrent requests, so 2× and 4× are the widest
-true-parallel widths; 8× sends 8 requests through that 4-wide pipe
-(multiple waves), so its aggregate number reflects queueing, not 8-way
-parallelism.
+The scheduler admits 4 concurrent requests, so 4× is the widest
+true-parallel width.
 
 - Qwen3.8-Flash-Next (oQ4) has the flattest prefill of the run: about
   1.3K tok/s from pp4096 to pp131072 with CV ≤ 5.8% (≤ 0.8% outside
@@ -138,7 +132,7 @@ parallelism.
 
 - GLM was benchmarked as oQ6 in this run but as oQ4 in the October run,
   so GLM numbers are not directly comparable across the two runs (see
-  [benchmarks-historical.md](benchmarks-historical.md)).
+  [benchmarks-v0.7.2.md](benchmarks-v0.7.2.md)).
 - Ornith-1.5-35B-A3B (oQ8) remains the speed king below ~64K context
   despite being the largest model; MoE with ~3B active parameters buys
   roughly 4–6× the prefill of the dense models at short context, still
@@ -147,5 +141,4 @@ parallelism.
   prefill flat and TTFT lowest, GLM-5.3-Flash (oQ6) keeps decode rising
   but pays in TTFT, and Qwen3.8-27B (oQ8) pays in everything.
 - Batch scaling at true-parallel widths (2×/4×) is real but modest under
-  the 4-wide scheduler; the 8× rows are queueing artifacts, not 8-way
-  parallelism.
+  the 4-wide scheduler.
