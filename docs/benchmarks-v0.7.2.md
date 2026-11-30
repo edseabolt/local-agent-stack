@@ -1,17 +1,19 @@
 # Benchmarks — oMLX v0.7.2 (2026-10-21/22)
 
 Benchmark runs on the M3 Ultra server, oMLX v0.7.2, on 2026-10-21 and
-2026-10-22. Each number is the mean of 3 runs per model. Superseded by
-[benchmarks-current.md](benchmarks-current.md) (oMLX v0.7.3,
-2026-11-15); kept for trend comparison. Note: GLM was benchmarked as oQ4
-in this run and oQ6 in the current run, so GLM numbers are not directly
-comparable across the two.
+2026-10-22. Each number is the mean of 3 runs per model. Later runs:
+[benchmarks-v0.7.3.md](benchmarks-v0.7.3.md) (oMLX v0.7.3, 2026-11-15)
+and [benchmarks-v0.8.4.md](benchmarks-v0.8.4.md) (oMLX v0.8.4); kept
+for trend comparison. Note: GLM was benchmarked as oQ4 in this run and
+oQ6 in the v0.7.3 run, so GLM numbers are not directly comparable
+across the two.
 
 The chart at [../benchmarks/benchmarks.svg](../benchmarks/benchmarks.svg)
-compares this run with the current one.
+shows each model's latest run, which for all four models here is the
+v0.7.3 one (charted at pp1024 and pp131072).
 
 Mean of 3 recorded runs per cell; see
-[benchmarks-current.md](benchmarks-current.md) for the full methodology.
+[benchmarks-v0.7.3.md](benchmarks-v0.7.3.md) for the full methodology.
 
 ## Single request — prefill / decode tok/s (mean, n=3)
 
@@ -34,10 +36,7 @@ Mean of 3 recorded runs per cell; see
 ## Batching at pp1024 — aggregate decode tok/s, vs 1x (mean, n=3)
 
 The scheduler admits 4 concurrent requests, so only 2× and 4× are valid
-signals here — 4× is the widest true-parallel width. (The benchmark tool
-also fires an 8× test, but with this config that's 8 requests queued
-through a 4-wide pipe — multiple waves, not 8-way parallelism — so its
-numbers are omitted as misleading.)
+signals here — 4× is the widest true-parallel width.
 
 | Batch | GLM-5.3-Flash oQ4 | Qwen3.8-Flash-Next oQ4 | Ornith-1.5-35B-A3B oQ8 | Qwen3.8-27B oQ8 |
 |---|---|---|---|---|
@@ -48,7 +47,7 @@ numbers are omitted as misleading.)
 ## Observations
 
 Observations below refer to the October 2026 run; several hold in the
-November run as well — see the current tables.
+November run as well — see the v0.7.3 tables.
 
 - **Ornith-1.5-35B-A3B (oQ8) is the speed king below ~64K context** despite being the largest model — MoE with ~3B active parameters buys ~4–6× the prefill of the dense models at short context (still ~2× at pp131072) and the best decode of the set. Its decode even *rises* with context (133 → 158 tok/s from pp1024 to pp32768), unlike every other model here.
 - **Qwen3.8-Flash-Next (oQ4) has the flattest prefill**: ~1.35K tok/s from pp4096 to pp131072 with ≤ 1% CV. Its long-context TTFT is the lowest of all four (101 s at pp131072 vs GLM's 264 s).

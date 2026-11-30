@@ -35,7 +35,7 @@ from typing import Any
 from bench_common import collect, fmt_stats, project_output_dir
 
 VALID_PP: list[int] = [1024, 4096, 8192, 16384, 32768, 65536, 131072, 200000]
-VALID_BATCH: list[int] = [2, 4, 8]
+VALID_BATCH: list[int] = [2, 4]
 VALID_PROFILES: list[str] = ["code_python", "code_mixed", "novel_en", "novel_ja", "novel_ko"]
 
 
@@ -70,6 +70,25 @@ def api(
         data = json.dumps(body).encode()
     with urllib.request.urlopen(req, data=data, timeout=timeout) as resp:
         return json.loads(resp.read())
+
+
+def server_version(base: str, api_key: str) -> str | None:
+    """Fetch the running server's oMLX version.
+
+    Args:
+        base: Admin API base URL (…/admin/api); the status endpoint lives
+            at the server root, one level above it.
+        api_key: Bearer token.
+
+    Returns:
+        The version string from GET /api/status, or None when the endpoint
+        is unavailable (older servers) or the call fails.
+    """
+    root = base.rsplit("/admin/api", 1)[0]
+    try:
+        return api("GET", f"{root}/api/status", api_key).get("version")
+    except Exception:
+        return None
 
 
 def load_connection(args: argparse.Namespace) -> tuple[str, int, str | None]:
@@ -255,7 +274,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--model", required=True)
     p.add_argument("--pp", type=int, nargs="*", default=[1024, 4096, 32768, 131072])
-    p.add_argument("--batch", type=int, nargs="*", default=[2, 4, 8])
+    p.add_argument("--batch", type=int, nargs="*", default=[2, 4])
     p.add_argument("--gen", type=int, default=256)
     p.add_argument("--profile", default="code_python", choices=VALID_PROFILES)
     p.add_argument("--warmup", type=int, default=1,
@@ -420,7 +439,7 @@ def out_path_for(args: argparse.Namespace, run_i: int, label: str) -> Path:
 
 
 def run_recorded_benches(
-    base: str, api_key: str, args: argparse.Namespace
+    base: str, api_key: str, args: argparse.Namespace, omlx_version: str | None = None
 ) -> list[dict[str, Any]]:
     """Run the recorded benches and persist each run's raw JSON.
 
@@ -429,6 +448,8 @@ def run_recorded_benches(
         api_key: Bearer token.
         args: Parsed CLI args; --runs, --label, --out, and the bench body
             fields are used here.
+        omlx_version: Server version to stamp into each raw JSON, or None
+            when it could not be fetched.
 
     Returns:
         The result dicts of all completed runs, in run order.
@@ -450,6 +471,7 @@ def run_recorded_benches(
         if run_i > 1:
             print(f"\n=== Run {run_i}/{args.runs} ===")
         results = run_one(base, api_key, body, args.timeout)
+        results["omlx_version"] = omlx_version
 
         out = out_path_for(args, run_i, label)
         out.write_text(json.dumps(results, indent=2))
@@ -543,10 +565,12 @@ def main() -> None:
     preflight_model(base, api_key, args.model)
 
     previously_loaded = snapshot_loaded_models(base, api_key)
+    version = server_version(base, api_key)
+    print(f"Server oMLX version: {version or 'unknown (not recorded)'}")
     try:
         if args.warmup > 0:
             run_warmups(base, api_key, args)
-        all_runs = run_recorded_benches(base, api_key, args)
+        all_runs = run_recorded_benches(base, api_key, args, omlx_version=version)
         print_tables(all_runs)
         if args.runs > 1:
             print_stats(all_runs)

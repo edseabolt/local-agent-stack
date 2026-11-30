@@ -556,7 +556,81 @@
       },
       "models": {
         "oQ/GLM-5.3-Flash-oQ6-mtp": {
-          "name": "GLM-5.3 Flash (local)",
+          "name": "GLM-5.3-Flash-oQ6-mtp (local)",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 1048576,
+            "output": 65536
+          },
+          "variants": [
+            {
+              "id": "precise",
+              "body": {
+                "temperature": 0.1
+              }
+            },
+            {
+              "id": "balanced",
+              "body": {
+                "temperature": 0.5
+              }
+            },
+            {
+              "id": "creative",
+              "body": {
+                "temperature": 0.9
+              }
+            }
+          ]
+        },
+        "oQ/MiniMax-M3.1-Flash-oQ6": {
+          "name": "MiniMax-M3.1-Flash-oQ6 (local)",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 1048576,
+            "output": 65536
+          },
+          "variants": [
+            {
+              "id": "precise",
+              "body": {
+                "temperature": 0.1
+              }
+            },
+            {
+              "id": "balanced",
+              "body": {
+                "temperature": 0.5
+              }
+            },
+            {
+              "id": "creative",
+              "body": {
+                "temperature": 0.9
+              }
+            }
+          ]
+        },
+        "oQ/Qwen3.8-Flash-Next-oQ4-mtp": {
+          "name": "Qwen3.8-Flash-Next-oQ4-mtp (local)",
           "capabilities": {
             "tools": true,
             "input": [
@@ -592,8 +666,8 @@
             }
           ]
         },
-        "oQ/Qwen3.8-Flash-Next-oQ4-mtp": {
-          "name": "Qwen3.8 Flash-Next (local)",
+        "oQ/Qwen3.8-Flash-Next-oQ6-mtp": {
+          "name": "Qwen3.8-Flash-Next-oQ6-mtp (local)",
           "capabilities": {
             "tools": true,
             "input": [
@@ -630,7 +704,7 @@
           ]
         },
         "oQ/Qwen3.8-27B-oQ8-mtp": {
-          "name": "Qwen3.8 27B (local)",
+          "name": "Qwen3.8-27B-oQ8-mtp (local)",
           "capabilities": {
             "tools": true,
             "input": [
@@ -668,7 +742,7 @@
           ]
         },
         "oQ/Ornith-1.5-35B-A3B-oQ8-mtp": {
-          "name": "Ornith-1.5 35B A3B (local)",
+          "name": "Ornith-1.5-35B-A3B-oQ8-mtp (local)",
           "capabilities": {
             "tools": true,
             "input": [
@@ -682,6 +756,43 @@
           },
           "limit": {
             "context": 262144,
+            "output": 65536
+          },
+          "variants": [
+            {
+              "id": "precise",
+              "body": {
+                "temperature": 0.1
+              }
+            },
+            {
+              "id": "balanced",
+              "body": {
+                "temperature": 0.5
+              }
+            },
+            {
+              "id": "creative",
+              "body": {
+                "temperature": 0.9
+              }
+            }
+          ]
+        },
+        "oQ/Inkling-2-Small-oQ6": {
+          "name": "Inkling-2-Small-oQ6 (local)",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 1048576,
             "output": 65536
           },
           "variants": [

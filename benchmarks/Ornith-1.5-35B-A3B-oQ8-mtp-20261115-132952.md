@@ -1,6 +1,6 @@
 # Ornith-1.5-35B-A3B-oQ8-mtp — oMLX throughput benchmark
 
-3 recorded run(s) aggregated. Profile: `code_python`, gen: 256.
+3 recorded run(s) aggregated. oMLX v0.7.3. Profile: `code_python`, gen: 256.
 
 Raw results:
 - `Ornith-1.5-35B-A3B-oQ8-mtp-20261115-132952-run1.json` (bench `bench-4a3b56296456`)
@@ -18,14 +18,11 @@ Raw results:
 
 ## Batching (pp1024) — mean ± stddev, n=3
 
-Note: `scheduler.max_concurrent_requests` is 4 — the 8× run sends 8 requests but the scheduler admits 4 and queues the rest, so "8×" is 8 requests through a 4-wide pipe (multiple waves), not true parallelism. "vs 1x" is aggregate speedup; per-request latency spans the waves.
-
 | Batch | pp | Aggregate decode tok/s | vs 1x |
 |---|---|---|---|
 | 1x (single) | 1024 | 131.5 ± 0.0 (CV 0.0%) | 1.00 |
 | 2x | 1024 | 208.3 ± 24.7 (CV 11.8%) [184.8–234.0] | 1.58 |
 | 4x | 1024 | 264.8 ± 18.8 (CV 7.1%) [243.3–278.0] | 2.01 |
-| 8x | 1024 | 558.7 ± 10.1 (CV 1.8%) [547.7–567.5] | 4.25 |
 
 ## Per-run tables (n=3)
 
@@ -56,4 +53,4 @@ Note: `scheduler.max_concurrent_requests` is 4 — the 8× run sends 8 requests 
 | 32768 | 256 | 2298.7 | 155.2 | 14254.8 |
 | 131072 | 256 | 1110.2 | 100.6 | 118058.0 |
 
-> oMLX throughput benchmark via the admin API, MTP enabled, server defaults, code_python prompts, 256 generated tokens, decode = single-request gen_tps, batch = aggregate tg_tps at pp1024. n=3 run(s), reported as mean ± stddev (CV%) [min–max].
+> oMLX throughput benchmark via the admin API, oMLX v0.7.3, MTP enabled, server defaults, code_python prompts, 256 generated tokens, decode = single-request gen_tps, batch = aggregate tg_tps at pp1024. n=3 run(s), reported as mean ± stddev (CV%) [min–max].

@@ -1,6 +1,6 @@
 # Ornith-1.5-35B-A3B-oQ8-mtp — oMLX throughput benchmark
 
-3 recorded run(s) aggregated. Profile: `code_python`, gen: 256.
+3 recorded run(s) aggregated. oMLX v0.7.2. Profile: `code_python`, gen: 256.
 
 Raw results:
 - `Ornith-1.5-35B-A3B-oQ8-mtp-20261022-081256-run1.json` (bench `bench-f9b33a701e81`)
@@ -18,14 +18,11 @@ Raw results:
 
 ## Batching (pp1024) — mean ± stddev, n=3
 
-Note: `scheduler.max_concurrent_requests` is 4 — the 8× run sends 8 requests but the scheduler admits 4 and queues the rest, so "8×" is 8 requests through a 4-wide pipe (multiple waves), not true parallelism. "vs 1x" is aggregate speedup; per-request latency spans the waves.
-
 | Batch | pp | Aggregate decode tok/s | vs 1x |
 |---|---|---|---|
 | 1x (single) | 1024 | 133.3 ± 0.0 (CV 0.0%) | 1.00 |
 | 2x | 1024 | 188.0 ± 11.4 (CV 6.0%) [176.9–199.6] | 1.41 |
 | 4x | 1024 | 200.5 ± 6.6 (CV 3.3%) [193.5–206.5] | 1.50 |
-| 8x | 1024 | 464.2 ± 23.9 (CV 5.1%) [437.0–481.8] | 3.48 |
 
 ## Per-run tables (n=3)
 
@@ -56,12 +53,12 @@ Note: `scheduler.max_concurrent_requests` is 4 — the 8× run sends 8 requests 
 | 32768 | 256 | 2252.1 | 159.6 | 14549.8 |
 | 131072 | 256 | 1091.7 | 99.4 | 120064.7 |
 
-> oMLX throughput benchmark via the admin API, MTP enabled, server defaults, code_python prompts, 256 generated tokens, decode = single-request gen_tps, batch = aggregate tg_tps at pp1024. n=3 run(s), reported as mean ± stddev (CV%) [min–max].
+> oMLX throughput benchmark via the admin API, oMLX v0.7.2, MTP enabled, server defaults, code_python prompts, 256 generated tokens, decode = single-request gen_tps, batch = aggregate tg_tps at pp1024. n=3 run(s), reported as mean ± stddev (CV%) [min–max].
 
 ## Findings
 
 - Fastest of the three models benchmarked today at nearly every point, despite being the largest (35B, A3B active): prefill 2.3–3.1K tok/s through pp32768, decode 133–158 tok/s. MoE with only 3B active parameters is doing the heavy lifting.
 - Decode **rises** with context up to pp32768 (133 → 158 tok/s) — opposite of the other two models — before dropping to 101.5 at pp131072.
 - Long-context prefill falls off a cliff: 2254 at pp32768 → 1092 at pp131072 (−52%). TTFT at 128K is ~120 s — better than Qwen3.8-27B's 492 s but 2× Flash's 101 s. Note Flash's prefill stays flat while this one collapses, so Flash wins prefill beyond ~64K-ish crossover.
-- Batch scaling is the best of the three at narrow widths: 2× = 1.41, 4× = 1.50 (vs 1.02/1.41 Flash, 1.25/1.35 Qwen27B), 8× = 3.48.
+- Batch scaling is the best of the three at narrow widths: 2× = 1.41, 4× = 1.50 (vs 1.02/1.41 Flash, 1.25/1.35 Qwen27B).
 - Run 1 short-pp numbers are slightly low (2298 vs 2518 prefill, 145.3 vs 132.3 decode — note the decode ordering flipped between runs); short-pp CV is 4.6–8.7% while pp32768/131072 are near-zero. Treat short-pp numbers with ±10% error bars; the long-context numbers are rock solid.

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Generate benchmarks/benchmarks.svg comparing the 2026-10-21/22 (oMLX
-v0.7.2) and 2026-11-15 (oMLX v0.7.3) benchmark reports. Stdlib only.
+"""Generate benchmarks/benchmarks.svg, a snapshot of the current fleet.
 
-The script reads the aggregated .md reports in benchmarks/ (one per model
-per run date), renders a self-contained SVG with decode and prefill panels
+For each known model the script picks its latest aggregated report in
+benchmarks/ (by the run date in the filename, whatever oMLX version it
+came from), renders a self-contained SVG with decode and prefill panels
 at pp1024, and can print table cells (mean ± sd / median / min–max) with
 --table for use in the benchmark documentation.
 """
@@ -13,25 +13,22 @@ from __future__ import annotations
 import argparse
 import re
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 from statistics import median
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 BENCH_DIR = REPO_ROOT / "benchmarks"
 
-# Display name -> filename prefix of the report .md files.
+# Display name -> filename prefix of the report .md files. Only models
+# with at least one aggregated report appear in the chart.
 MODELS: list[tuple[str, str]] = [
     ("GLM-5.3-Flash", "GLM-5.3-Flash"),
     ("Ornith-1.5-35B-A3B", "Ornith-1.5-35B-A3B"),
     ("Qwen3.8-27B", "Qwen3.8-27B"),
     ("Qwen3.8-Flash-Next", "Qwen3.8-Flash-Next"),
+    ("MiniMax-M3.1-Flash", "MiniMax-M3.1-Flash"),
 ]
-
-# Legend label -> substring that picks the report files for that run date.
-DATE_DIRS: dict[str, str] = {
-    "oMLX v0.7.2 (2026-10-21/22)": "-2026102",
-    "oMLX v0.7.3 (2026-11-15)": "-20261115",
-}
 
 PP_LEVELS: list[str] = ["1024", "4096", "32768", "131072"]
 METRICS: list[str] = ["prefill", "decode", "ttft"]
@@ -41,6 +38,27 @@ CELL_RE = re.compile(r"([\d.]+) ± ([\d.]+)(?:.*?\[([\d.]+)–([\d.]+)\])?")
 ROW_RE = re.compile(r"^\|\s*(\d+)\s*\|")
 BATCH_ROW_RE = re.compile(r"^\|\s*(\d+)x\b")
 RUN_HEADER_RE = re.compile(r"^### .+-run\d+\.json")
+RUN_DATE_RE = re.compile(r"-(\d{8})-\d{6}$")
+QUANT_RE = re.compile(r"-(oQ\d+)")
+VERSION_RE = re.compile(r"oMLX v(\d+(?:\.\d+)+)")
+
+BAR_COLOR = "#2563eb"
+
+# Context levels charted per panel: (legend label, data pp key, bar color).
+CONTEXT_LEVELS: list[tuple[str, str, str]] = [
+    ("pp1024", "1024", "#8a8f98"),
+    ("pp131072", "131072", "#2563eb"),
+]
+
+
+@dataclass
+class ModelReport:
+    """One model's latest benchmark report and its parsed cells."""
+
+    prefix: str
+    label: str
+    path: Path
+    data: dict[str, float]
 
 
 def _cell(row: str, index: int) -> tuple[float, float, float, float] | None:
@@ -174,41 +192,80 @@ def _per_pp_values(path: Path, pp: str, column: int) -> list[float]:
     return values
 
 
-def find_report(label: str, prefix: str) -> Path:
-    """Locate the report .md for one model on one run date.
+def find_latest_report(prefix: str) -> Path:
+    """Locate a model's newest aggregated report in benchmarks/.
 
     Args:
-        label: Legend label key into DATE_DIRS.
         prefix: Model filename prefix.
 
     Returns:
-        Path to the matching report.
+        Path to the aggregated report with the newest run date in its
+        filename. Per-run raw files (containing "-run") are excluded.
 
     Raises:
-        FileNotFoundError: If no report matches the date substring.
+        FileNotFoundError: If no aggregated report matches the prefix.
     """
-    substring = DATE_DIRS[label]
-    matches = sorted(BENCH_DIR.glob(f"{prefix}*{substring}*.md"))
-    if not matches:
-        raise FileNotFoundError(f"no report for {prefix} on {label} in {BENCH_DIR}")
-    return matches[0]
+    reports = [p for p in BENCH_DIR.glob(f"{prefix}*.md") if "-run" not in p.stem]
+    if not reports:
+        raise FileNotFoundError(f"no aggregated report for {prefix} in {BENCH_DIR}")
+
+    def run_date(path: Path) -> str:
+        match = RUN_DATE_RE.search(path.stem)
+        return match.group(1) if match else ""
+
+    return max(reports, key=lambda p: (run_date(p), p.stem))
 
 
-def collect() -> dict[tuple[str, str], dict[str, float]]:
-    """Parse every report for every model and run date.
+def _report_label(display_name: str, path: Path) -> str:
+    """Build the axis label: model, quant, and the run's version and date.
+
+    Args:
+        display_name: Human-readable model name.
+        path: The aggregated report the numbers come from.
 
     Returns:
-        Mapping of (legend label, model display name) to parsed data.
+        "Name oQn (oMLX vX.Y.Z, YYYY-MM-DD)"; unknown parts are omitted.
     """
-    parsed: dict[tuple[str, str], dict[str, float]] = {}
-    for label in DATE_DIRS:
-        for _, prefix in MODELS:
-            parsed[(label, prefix)] = parse_report(find_report(label, prefix))
-    return parsed
+    head = "\n".join(path.read_text(encoding="utf-8").splitlines()[:5])
+    version_match = VERSION_RE.search(head)
+    date_match = RUN_DATE_RE.search(path.stem)
+    quant_match = QUANT_RE.search(path.stem)
+    name = display_name
+    if quant_match:
+        name = f"{name} {quant_match.group(1)}"
+    parts: list[str] = []
+    if version_match:
+        parts.append(f"oMLX v{version_match.group(1)}")
+    if date_match:
+        d = date_match.group(1)
+        parts.append(f"{d[:4]}-{d[4:6]}-{d[6:]}")
+    suffix = f" ({', '.join(parts)})" if parts else ""
+    return f"{name}{suffix}"
+
+
+def collect() -> dict[str, ModelReport]:
+    """Parse every model's latest report.
+
+    Returns:
+        Model snapshots keyed by filename prefix.
+
+    Raises:
+        FileNotFoundError: If any known model has no aggregated report.
+    """
+    snapshots: dict[str, ModelReport] = {}
+    for display_name, prefix in MODELS:
+        path = find_latest_report(prefix)
+        snapshots[prefix] = ModelReport(
+            prefix=prefix,
+            label=_report_label(display_name, path),
+            path=path,
+            data=parse_report(path),
+        )
+    return snapshots
 
 
 def _bar(svg: list[str], y: float, value: float, max_value: float,
-         color: str, x_label: int) -> None:
+         x_label: int, color: str) -> None:
     """Append one bar and its value label to the SVG fragment list.
 
     Args:
@@ -216,10 +273,10 @@ def _bar(svg: list[str], y: float, value: float, max_value: float,
         y: Top of the bar.
         value: Data value; bar width scales against max_value.
         max_value: Panel maximum used for scaling.
+        x_label: X position where the bar starts.
         color: Bar fill color.
-        x_label: X position where the model label starts.
     """
-    width = value / (max_value * 1.15) * 560
+    width = value / (max_value * 1.15) * 480
     svg.append(
         f'  <rect x="{x_label}" y="{y:.1f}" width="{width:.1f}" '
         f'height="18" fill="{color}"/>'
@@ -230,119 +287,143 @@ def _bar(svg: list[str], y: float, value: float, max_value: float,
     )
 
 
+def _legend(svg: list[str], entries: list[tuple[str, str]], x0: float) -> None:
+    """Append a color-key legend row to the SVG fragment list.
+
+    Args:
+        svg: Accumulating SVG lines.
+        entries: (label, color) pairs, laid out left to right.
+        x0: X position of the first swatch.
+    """
+    x = x0
+    for label, color in entries:
+        svg.append(
+            f'  <rect x="{x:.0f}" y="14" width="14" height="14" '
+            f'fill="{color}"/>'
+        )
+        svg.append(
+            f'  <text x="{x + 18:.0f}" y="25" font-size="11" '
+            f'fill="#1f2328">{label}</text>'
+        )
+        x += 18 + len(label) * 6.5 + 24
+
+
 def _panel(svg: list[str], title: str, metric: str,
-           data: dict[tuple[str, str], dict[str, float]], y0: float) -> float:
-    """Render one panel of grouped bars and return its bottom y.
+           snapshots: dict[str, ModelReport], y0: float) -> float:
+    """Render one panel of context-paired bars and return its bottom y.
 
     Args:
         svg: Accumulating SVG lines.
         title: Panel heading.
         metric: Metric key to chart ("decode" or "prefill").
-        data: Parsed reports keyed by (label, model prefix).
+        snapshots: Latest-run snapshots keyed by model prefix.
         y0: Top y of the panel.
 
     Returns:
         The y coordinate just below the panel.
     """
-    max_value = max(d[f"1024:{metric}"] for d in data.values())
+    max_value = max(
+        s.data[f"{pp}:{metric}"] for s in snapshots.values() for _, pp, _ in CONTEXT_LEVELS
+    )
     svg.append(
         f'  <text x="20" y="{y0 + 14}" font-size="13" font-weight="bold" '
         f'fill="#1f2328">{title}</text>'
     )
     y = y0 + 26
-    for name, prefix in MODELS:
+    for display_name, prefix in MODELS:
+        snapshot = snapshots[prefix]
+        name, _, detail = snapshot.label.partition(" (")
         svg.append(
-            f'  <text x="150" y="{y + 13:.1f}" font-size="11" '
+            f'  <text x="240" y="{y + 12:.1f}" font-size="11" '
             f'fill="#1f2328" text-anchor="end">{name}</text>'
         )
-        for row, (label, color) in enumerate(
-            [(lab, "#8a8f98" if i == 0 else "#2563eb")
-             for i, lab in enumerate(DATE_DIRS)]
-        ):
-            _bar(svg, y + row * 20, data[(label, prefix)][f"1024:{metric}"],
-                 max_value, color, 156)
+        if detail:
+            svg.append(
+                f'  <text x="240" y="{y + 22:.1f}" font-size="9" '
+                f'fill="#8a8f98" text-anchor="end">{detail.rstrip(")")}</text>'
+            )
+        for row, (_, pp, color) in enumerate(CONTEXT_LEVELS):
+            _bar(svg, y + row * 20, snapshot.data[f"{pp}:{metric}"],
+                 max_value, 246, color)
         y += 44
     return y + 8
 
 
-def render_svg(data: dict[tuple[str, str], dict[str, float]]) -> str:
+def render_svg(snapshots: dict[str, ModelReport]) -> str:
     """Build the complete self-contained SVG document.
 
     Args:
-        data: Parsed reports keyed by (legend label, model prefix).
+        snapshots: Latest-run snapshots keyed by model prefix.
 
     Returns:
         The SVG markup as a string.
     """
     svg: list[str] = [
-        '<svg xmlns="http://www.w3.org/2000/svg" width="880" height="560" '
-        'viewBox="0 0 880 560" role="img" font-family="sans-serif">',
-        '  <title>Benchmark comparison: decode and prefill per model, '
-        'oMLX v0.7.2 vs v0.7.3</title>',
-        '  <rect width="880" height="560" fill="#ffffff"/>',
+        '<svg xmlns="http://www.w3.org/2000/svg" width="880" height="640" '
+        'viewBox="0 0 880 640" role="img" font-family="sans-serif">',
+        '  <title>Benchmark snapshot: decode and prefill per model at '
+        'pp1024 and pp131072, latest run per model</title>',
+        '  <rect width="880" height="640" fill="#ffffff"/>',
     ]
-    for i, label in enumerate(DATE_DIRS):
-        color = "#8a8f98" if i == 0 else "#2563eb"
-        svg.append(
-            f'  <rect x="{420 + i * 190}" y="14" width="14" height="14" '
-            f'fill="{color}"/>'
-        )
-        svg.append(
-            f'  <text x="{438 + i * 190}" y="25" font-size="11" '
-            f'fill="#1f2328">{label}</text>'
-        )
-    y = _panel(svg, "Decode tok/s at pp1024", "decode", data, 50)
-    y = _panel(svg, "Prefill tok/s at pp1024", "prefill", data, y + 10)
+    _legend(svg, [(label, color) for label, _, color in CONTEXT_LEVELS], 420)
+    y = _panel(svg, "Decode tok/s", "decode", snapshots, 40)
+    y = _panel(svg, "Prefill tok/s", "prefill", snapshots, y + 10)
     svg.append(
-        f'  <text x="20" y="{min(y + 14, 552)}" font-size="10" '
-        'fill="#1f2328">Generated by scripts/generate_chart.py from the '
-        '.md reports in benchmarks/.</text>'
+        f'  <text x="20" y="{min(y + 14, 632)}" font-size="10" '
+        'fill="#1f2328">Generated by scripts/generate_chart.py — latest '
+        'aggregated report per model from benchmarks/. Labels show the '
+        'oMLX version and date of each model\'s run.</text>'
     )
     svg.append("</svg>")
     return "\n".join(svg) + "\n"
 
 
-def print_table(data: dict[tuple[str, str], dict[str, float]]) -> None:
-    """Print mean ± sd / median / min–max cells for every report.
+def print_table(snapshots: dict[str, ModelReport]) -> None:
+    """Print mean ± sd / median / min–max cells for every model.
 
     Args:
-        data: Parsed reports keyed by (legend label, model prefix).
+        snapshots: Latest-run snapshots keyed by model prefix.
     """
-    for (label, prefix), d in sorted(data.items()):
-        path = find_report(label, prefix)
-        print(f"## {prefix} — {label}")
+    for _, prefix in MODELS:
+        if prefix not in snapshots:
+            continue
+        snapshot = snapshots[prefix]
+        print(f"## {snapshot.label}")
         for pp in PP_LEVELS:
             cells = []
             for metric in METRICS:
-                med = parse_median(path, pp, metric)
+                med = parse_median(snapshot.path, pp, metric)
                 cells.append(
-                    f"{d[f'{pp}:{metric}']} ± {d[f'{pp}:{metric}:sd']} / "
-                    f"{med} / {d[f'{pp}:{metric}:min']}–{d[f'{pp}:{metric}:max']}"
+                    f"{snapshot.data[f'{pp}:{metric}']} ± "
+                    f"{snapshot.data[f'{pp}:{metric}:sd']} / "
+                    f"{med} / {snapshot.data[f'{pp}:{metric}:min']}–"
+                    f"{snapshot.data[f'{pp}:{metric}:max']}"
                 )
             print(f"pp{pp}: prefill {cells[0]} | decode {cells[1]} | ttft {cells[2]}")
-        for b in (1, 2, 4, 8):
+        for b in (1, 2, 4):
             key = f"batch{b}"
             print(
-                f"batch{b}x: {d[key]} ± {d[f'{key}:sd']} / "
-                f"{d[f'{key}:min']}–{d[f'{key}:max']}"
+                f"batch{b}x: {snapshot.data[key]} ± "
+                f"{snapshot.data[f'{key}:sd']} / "
+                f"{snapshot.data[f'{key}:min']}–{snapshot.data[f'{key}:max']}"
             )
         print()
 
 
 def main() -> None:
-    """Parse args, parse reports, and either print tables or write the SVG."""
+    """Parse args, collect snapshots, and either print tables or write the SVG."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
         "--table", action="store_true",
         help="print mean ± sd / median / min–max cells instead of writing the SVG",
     )
     args = parser.parse_args()
-    data = collect()
+    snapshots = collect()
     if args.table:
-        print_table(data)
+        print_table(snapshots)
         return
     out = BENCH_DIR / "benchmarks.svg"
-    out.write_text(render_svg(data), encoding="utf-8")
+    out.write_text(render_svg(snapshots), encoding="utf-8")
     print(f"wrote {out}")
 
 

@@ -73,6 +73,37 @@ def shared_label(paths: list[str]) -> str:
     return prefix or stems[0]
 
 
+def bench_versions(runs: list[dict[str, Any]]) -> list[str]:
+    """Collect the distinct oMLX versions recorded across the runs.
+
+    Args:
+        runs: Raw bench result dicts.
+
+    Returns:
+        Sorted distinct non-null "omlx_version" values; empty when no run
+        recorded one (raw JSON predating version stamping).
+    """
+    return sorted({v for res in runs if (v := res.get("omlx_version"))})
+
+
+def version_phrase(runs: list[dict[str, Any]]) -> str:
+    """Build the version clause for the report's methodology line.
+
+    Args:
+        runs: Raw bench result dicts.
+
+    Returns:
+        "oMLX v<version>" when all runs agree, a comma-joined list when
+        they disagree, or "oMLX version not recorded" for legacy raw JSON.
+    """
+    versions = bench_versions(runs)
+    if not versions:
+        return "oMLX version not recorded"
+    if len(versions) == 1:
+        return f"oMLX v{versions[0]}"
+    return "oMLX versions " + ", ".join(f"v{v}" for v in versions)
+
+
 def bench_profile(runs: list[dict[str, Any]]) -> str:
     """Read the context profile shared by all runs.
 
@@ -145,8 +176,8 @@ def report_header(runs: list[dict[str, Any]], model_id: str) -> list[str]:
     gen = single_tg_values(runs)
     lines = [f"# {model_id} — oMLX throughput benchmark", ""]
     lines.append(
-        f"{len(runs)} recorded run(s) aggregated. Profile: `{profile}`, gen: "
-        f"{', '.join(str(g) for g in gen)}."
+        f"{len(runs)} recorded run(s) aggregated. {version_phrase(runs)}. "
+        f"Profile: `{profile}`, gen: {', '.join(str(g) for g in gen)}."
     )
     lines += ["", "Raw results:"]
     for res in runs:
@@ -255,7 +286,8 @@ def methodology_line(runs: list[dict[str, Any]]) -> str:
     profile = bench_profile(runs)
     gen = single_tg_values(runs)
     return (
-        f"> oMLX throughput benchmark via the admin API, MTP enabled, server defaults, "
+        f"> oMLX throughput benchmark via the admin API, {version_phrase(runs)}, "
+        f"MTP enabled, server defaults, "
         f"{profile} prompts, {gen[0] if len(gen) == 1 else 'varied'} generated tokens, "
         f"decode = single-request gen_tps, batch = aggregate tg_tps at pp1024. n={len(runs)} run(s), "
         "reported as mean ± stddev (CV%) [min–max]."
