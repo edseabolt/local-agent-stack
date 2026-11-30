@@ -38,9 +38,8 @@ the full measured data.
 | MiniMax-M3.1-Flash | oQ6 | 1M | text, image | ~290–372 | ~22–27 | MoE, 128 experts / 4 active, sparse attention. Slow single-stream decode; batch scaling reaches ~2.0x at 4x. Not wired to an agent role. |
 | Inkling-2-Small | oQ6 | 1M | text, image | not benchmarked | not benchmarked | MoE, 384 experts / 8 active, 17B active of 594B. `mtp_adaptive_max_depth` 8. Not wired to an agent role. |
 
-Two more server-side entries exist without OpenCode definitions:
-`GLM-5.3-Flash-oQ8-mtp` and `Qwen3.8-Flash-Next-oQ6-mtp` — higher-fidelity
-quants kept for comparison.
+One more server-side entry exists without an OpenCode definition:
+`GLM-5.3-Flash-oQ8-mtp` — a higher-fidelity quant kept for comparison.
 
 Full per-context tables, median and min–max, and methodology:
 [docs/benchmarks-v0.7.3.md](docs/benchmarks-v0.7.3.md) (latest full sweep)

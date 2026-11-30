@@ -48,7 +48,7 @@ exact server ID form `<Name>-oQ<4|6|8>-mtp` (e.g.
 
 Adding a model means touching all four. Context limits must also agree: `limit.context` in opencode.jsonc = `max_context_window` in model_settings.json — OpenCode compacts based on its value, so a mismatch either truncates or never compacts.
 
-`model_settings.json` may also carry server-only entries with no OpenCode definition (currently `GLM-5.3-Flash-oQ8-mtp` and `Qwen3.8-Flash-Next-oQ6-mtp`) — those are exempt from items 1, 2, and 4. Unsuffixed base entries are gone; the one exception is `Inkling-2-Small`, kept deliberately as a source for cutting new test quants.
+`model_settings.json` may also carry server-only entries with no OpenCode definition (currently `GLM-5.3-Flash-oQ8-mtp`) — those are exempt from items 1, 2, and 4. Unsuffixed base entries are gone; the one exception is `Inkling-2-Small`, kept deliberately as a source for cutting new test quants.
 
 ## Sampling semantics (easy to get wrong)
 
