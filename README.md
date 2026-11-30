@@ -36,15 +36,15 @@ the full measured data.
 | Ornith-1.5-35B-A3B | oQ8 | 256K | text, image, video | ~2331–3086, ~1108 at pp131072 | ~131–158, ~102 at pp131072 | MoE, ~3B active parameters. Fastest short-context model. Pinned in memory. Runs title and summary. |
 | Qwen3.8-27B | oQ8 | 128K | text, image, video | ~410–435, ~271 at pp131072 | ~43–71, non-monotonic with context | Dense. Defined but no agent role uses it today. |
 | MiniMax-M3.1-Flash | oQ6 | 1M | text, image | ~290–372 | ~22–27 | MoE, 128 experts / 4 active, sparse attention. Slow single-stream decode; batch scaling reaches ~2.0x at 4x. Not wired to an agent role. |
-| Inkling-2-Small | oQ6 | 1M | text, image | not benchmarked | not benchmarked | MoE, 384 experts / 8 active, 17B active of 594B. `mtp_adaptive_max_depth` 8. Not wired to an agent role. |
+| Inkling-2-Small | oQ6 | 1M | text, image | ~376–501 | ~29–44 | MoE, 384 experts / 8 active, 17B active of 594B. `mtp_adaptive_max_depth` 8. Decode degrades ~15 tok/s from pp4096 to pp131072. Not wired to an agent role. |
 
 One more server-side entry exists without an OpenCode definition:
 `GLM-5.3-Flash-oQ8-mtp` — a higher-fidelity quant kept for comparison.
 
 Full per-context tables, median and min–max, and methodology:
 [docs/benchmarks-v0.7.3.md](docs/benchmarks-v0.7.3.md) (latest full sweep)
-and [docs/benchmarks-v0.8.4.md](docs/benchmarks-v0.8.4.md) (MiniMax on
-v0.8.4). Qwen3.8-Flash-Next and Qwen3.8-27B stay loaded and benchmarked,
+and [docs/benchmarks-v0.8.4.md](docs/benchmarks-v0.8.4.md) (MiniMax and
+Inkling on v0.8.4). Qwen3.8-Flash-Next and Qwen3.8-27B stay loaded and benchmarked,
 but no agent role points at them right now.
 
 Server-side per-model sampling: temperature 0.7 for GLM, 1.0 for everything else, with top-p 0.95 and top-k 20 (not set for GLM), thinking enabled with `reasoning_effort: low`. `force_sampling` is off, so the temperature OpenCode sends with each request wins. (oMLX also has a global fallback sampling profile for models without a per-model entry; the per-model values above are what matter here.)
@@ -92,10 +92,12 @@ four prompt lengths plus a 1x–4x batching sweep (capped at the scheduler's
 
 ![Benchmark snapshot: decode and prefill per model at pp1024 and pp131072, latest run per model](benchmarks/benchmarks.svg)
 
-**oMLX v0.8.4 (2026-11-29):** MiniMax-M3.1-Flash-oQ6, the first run on
-this server version — full tables in
+**oMLX v0.8.4 (2026-11-29/30):** two runs on this server version —
+MiniMax-M3.1-Flash-oQ6 and Inkling-2-Small-oQ6. Full tables in
 [docs/benchmarks-v0.8.4.md](docs/benchmarks-v0.8.4.md) (per-run detail in
-[benchmarks/MiniMax-M3.1-Flash-oQ6-20261129-202443.md](benchmarks/MiniMax-M3.1-Flash-oQ6-20261129-202443.md)).
+[benchmarks/MiniMax-M3.1-Flash-oQ6-20261129-202443.md](benchmarks/MiniMax-M3.1-Flash-oQ6-20261129-202443.md)
+and
+[benchmarks/Inkling-2-Small-oQ6-20261130-081616.md](benchmarks/Inkling-2-Small-oQ6-20261130-081616.md)).
 The other models' most recent full sweep is still the v0.7.3 run below.
 
 **oMLX v0.7.3 (2026-11-15):** full tables — single-request cells
@@ -110,7 +112,7 @@ and observations, clearly labeled, in
 Headline (single request, pp1024, decode tok/s, mean of 3):
 GLM-5.3-Flash oQ6 41.4 · Qwen3.8-Flash-Next oQ4 103.6 ·
 Ornith-1.5-35B-A3B oQ8 131.5 · Qwen3.8-27B oQ8 59.6 ·
-MiniMax-M3.1-Flash oQ6 26.9 (v0.8.4).
+MiniMax-M3.1-Flash oQ6 26.9 · Inkling-2-Small oQ6 37.6 (both v0.8.4).
 
 ## License
 
