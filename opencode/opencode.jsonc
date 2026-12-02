@@ -25,6 +25,9 @@
     "reviewer": {
       "model": "oMLX/oQ/GLM-5.3-Flash-oQ6-mtp"
     },
+    "reviewer2": {
+      "model": "oMLX/oQ/GLM-5.3-Flash-oQ6-mtp"
+    },
     "debugger": {
       "model": "oMLX/oQ/GLM-5.3-Flash-oQ6-mtp"
     }
@@ -568,7 +571,7 @@
             ]
           },
           "limit": {
-            "context": 1048576,
+            "context": 131072,
             "output": 65536
           },
           "variants": [
@@ -605,7 +608,7 @@
             ]
           },
           "limit": {
-            "context": 1048576,
+            "context": 131072,
             "output": 65536
           },
           "variants": [
